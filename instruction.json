@@ -1,0 +1,691 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "NexaEnergi Tools",
+    "description": "Proxy al API de Sistema. Respuesta: success, message, data|errors. No inventes ids. Reúne campos antes de crear/actualizar. success=false: explica message y corrige errors. 404: no reintentes el mismo id. 400 con errors.matches>1: sé más específico o usa id (no reintentes el mismo filtro amplio). 500/502: avisa y no reintentes. data=[] es válido. CONSULTAS: NUNCA listes todo el catálogo para filtrar tú; usa filtros, sort_by, sort_dir y limit en el servidor. limit default/máx=100. Default sort_by=id sort_dir=desc (últimos N). Fechas: created_at_from/to, updated_at_from/to (YYYY-MM-DD). UPDATE/DELETE: preferir id en path; si no lo tienes, usa body sin id con buscar_* (debe resolver 1 registro). CREATE: puedes usar id de FK o buscar_* del relacionado.",
+    "version": "1.1.0"
+  },
+  "servers": [
+    { "url": "https://func-nexaenergi-tools-gxaub2f8bqhpbved.westus3-01.azurewebsites.net" }
+  ],
+  "tags": [
+    { "name": "Prueba" },
+    { "name": "Clientes" },
+    { "name": "Productos" },
+    { "name": "Servicios" },
+    { "name": "Tarifas" },
+    { "name": "Cotizaciones" }
+  ],
+  "paths": {
+    "/api/HttpExample": {
+      "get": {
+        "tags": ["Prueba"],
+        "operationId": "saludar_usuario",
+        "summary": "Saludo de prueba",
+        "parameters": [
+          { "name": "name", "in": "query", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/clients": {
+      "get": {
+        "tags": ["Clientes"],
+        "operationId": "listar_clientes",
+        "summary": "Listar/buscar clientes (máx 100). Ej. últimos 5: sort_by=id&sort_dir=desc&limit=5",
+        "parameters": [
+          { "name": "nombre", "in": "query", "schema": { "type": "string" } },
+          { "name": "correo", "in": "query", "schema": { "type": "string" } },
+          { "name": "telefono", "in": "query", "schema": { "type": "string" } },
+          { "name": "servicio_cfe", "in": "query", "schema": { "type": "string" } },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/SortDir" },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["id", "nombre", "correo", "telefono", "created_at", "updated_at", "fecha_expiracion"],
+              "default": "id"
+            }
+          },
+          { "$ref": "#/components/parameters/CreatedAtFrom" },
+          { "$ref": "#/components/parameters/CreatedAtTo" },
+          { "$ref": "#/components/parameters/UpdatedAtFrom" },
+          { "$ref": "#/components/parameters/UpdatedAtTo" }
+        ],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      },
+      "post": {
+        "tags": ["Clientes"],
+        "operationId": "crear_cliente",
+        "summary": "Crear cliente",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ClienteAlta" } } }
+        },
+        "responses": { "201": { "$ref": "#/components/responses/Ok" } }
+      },
+      "put": {
+        "tags": ["Clientes"],
+        "operationId": "actualizar_cliente_por_busqueda",
+        "summary": "Actualizar cliente sin id en path. Requiere buscar_* que resuelva 1 registro; si hay varios → 400",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ClienteEdicionPorBusqueda" } } }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/Ambiguous" }
+        }
+      },
+      "delete": {
+        "tags": ["Clientes"],
+        "operationId": "eliminar_cliente_por_busqueda",
+        "summary": "Eliminar cliente sin id en path. Requiere buscar_* único; pide confirmación",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ClienteBusqueda" } } }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/Ambiguous" }
+        }
+      }
+    },
+    "/api/clients/{id}": {
+      "get": {
+        "tags": ["Clientes"],
+        "operationId": "obtener_cliente",
+        "summary": "Obtener cliente",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      },
+      "put": {
+        "tags": ["Clientes"],
+        "operationId": "actualizar_cliente",
+        "summary": "Actualizar cliente por id (campos a cambiar; body puede ser parcial)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ClienteEdicion" } } }
+        },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      },
+      "delete": {
+        "tags": ["Clientes"],
+        "operationId": "eliminar_cliente",
+        "summary": "Eliminar cliente (pide confirmación)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      }
+    },
+    "/api/products": {
+      "get": {
+        "tags": ["Productos"],
+        "operationId": "listar_productos",
+        "summary": "Listar productos (máx 100). tipo_producto_id: 1 panel, 2 inversor, 3 servicio, 4 producto",
+        "parameters": [
+          { "name": "producto", "in": "query", "schema": { "type": "string" } },
+          { "name": "caracteristicas", "in": "query", "schema": { "type": "string" } },
+          { "name": "marca", "in": "query", "schema": { "type": "string" } },
+          { "name": "categoria_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "moneda_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "tipo_producto_id", "in": "query", "schema": { "type": "integer", "enum": [1, 2, 3, 4] } },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/SortDir" },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["id", "producto", "marca", "precio_mxn", "orden", "created_at", "updated_at"],
+              "default": "id"
+            }
+          },
+          { "$ref": "#/components/parameters/CreatedAtFrom" },
+          { "$ref": "#/components/parameters/CreatedAtTo" },
+          { "$ref": "#/components/parameters/UpdatedAtFrom" },
+          { "$ref": "#/components/parameters/UpdatedAtTo" }
+        ],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      },
+      "post": {
+        "tags": ["Productos"],
+        "operationId": "crear_producto",
+        "summary": "Crear producto (categoria_id|buscar_categoria y moneda_id|buscar_moneda)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductoAlta" } } }
+        },
+        "responses": {
+          "201": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/Ambiguous" }
+        }
+      },
+      "put": {
+        "tags": ["Productos"],
+        "operationId": "actualizar_producto_por_busqueda",
+        "summary": "Actualizar producto sin id. Requiere buscar_producto y/o buscar_marca únicos",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductoEdicionPorBusqueda" } } }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/Ambiguous" }
+        }
+      },
+      "delete": {
+        "tags": ["Productos"],
+        "operationId": "eliminar_producto_por_busqueda",
+        "summary": "Baja lógica sin id. Requiere buscar_* único; pide confirmación",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductoBusqueda" } } }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/Ambiguous" }
+        }
+      }
+    },
+    "/api/products/{id}": {
+      "get": {
+        "tags": ["Productos"],
+        "operationId": "obtener_producto",
+        "summary": "Obtener producto",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      },
+      "put": {
+        "tags": ["Productos"],
+        "operationId": "actualizar_producto",
+        "summary": "Actualizar producto por id (parcial OK)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductoEdicion" } } }
+        },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      },
+      "delete": {
+        "tags": ["Productos"],
+        "operationId": "eliminar_producto",
+        "summary": "Baja lógica de producto (pide confirmación)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      }
+    },
+    "/api/services": {
+      "get": {
+        "tags": ["Servicios"],
+        "operationId": "listar_servicios",
+        "summary": "Listar servicios solo lectura (máx 100)",
+        "parameters": [
+          { "name": "servicio", "in": "query", "schema": { "type": "string" } },
+          { "name": "descripcion", "in": "query", "schema": { "type": "string" } },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/SortDir" },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["id", "servicio", "orden", "created_at", "updated_at"],
+              "default": "id"
+            }
+          },
+          { "$ref": "#/components/parameters/CreatedAtFrom" },
+          { "$ref": "#/components/parameters/CreatedAtTo" },
+          { "$ref": "#/components/parameters/UpdatedAtFrom" },
+          { "$ref": "#/components/parameters/UpdatedAtTo" }
+        ],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      }
+    },
+    "/api/services/{id}": {
+      "get": {
+        "tags": ["Servicios"],
+        "operationId": "obtener_servicio",
+        "summary": "Obtener servicio",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      }
+    },
+    "/api/tariffs": {
+      "get": {
+        "tags": ["Tarifas"],
+        "operationId": "listar_tarifas",
+        "summary": "Listar tarifas (máx 100). tipo_tarifa_id: 1 residencial, 2 empresarial",
+        "parameters": [
+          { "name": "tarifa", "in": "query", "schema": { "type": "string" } },
+          { "name": "tipo_tarifa_id", "in": "query", "schema": { "type": "integer", "enum": [1, 2] } },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/SortDir" },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["id", "tarifa", "costo", "tipo_tarifa_id", "created_at", "updated_at"],
+              "default": "id"
+            }
+          },
+          { "$ref": "#/components/parameters/CreatedAtFrom" },
+          { "$ref": "#/components/parameters/CreatedAtTo" },
+          { "$ref": "#/components/parameters/UpdatedAtFrom" },
+          { "$ref": "#/components/parameters/UpdatedAtTo" }
+        ],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      },
+      "put": {
+        "tags": ["Tarifas"],
+        "operationId": "actualizar_tarifa_por_busqueda",
+        "summary": "Actualizar tarifa sin id. Requiere buscar_tarifa único",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TarifaEdicionPorBusqueda" } } }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/Ambiguous" }
+        }
+      }
+    },
+    "/api/tariffs/{id}": {
+      "get": {
+        "tags": ["Tarifas"],
+        "operationId": "obtener_tarifa",
+        "summary": "Obtener tarifa",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      },
+      "put": {
+        "tags": ["Tarifas"],
+        "operationId": "actualizar_tarifa",
+        "summary": "Actualizar tarifa por id (no hay alta/baja)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TarifaEdicion" } } }
+        },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      }
+    },
+    "/api/quotes": {
+      "get": {
+        "tags": ["Cotizaciones"],
+        "operationId": "listar_cotizaciones",
+        "summary": "Listar cotizaciones (máx 100). status_id: 1 pendiente, 2 finalizado, 3 cancelado",
+        "parameters": [
+          { "name": "cliente_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "status_id", "in": "query", "schema": { "type": "integer", "enum": [1, 2, 3] } },
+          { "name": "numero_servicio", "in": "query", "schema": { "type": "string" } },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/SortDir" },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["id", "cliente_id", "status_id", "numero_servicio", "created_at", "updated_at", "fecha_inicial"],
+              "default": "id"
+            }
+          },
+          { "$ref": "#/components/parameters/CreatedAtFrom" },
+          { "$ref": "#/components/parameters/CreatedAtTo" },
+          { "$ref": "#/components/parameters/UpdatedAtFrom" },
+          { "$ref": "#/components/parameters/UpdatedAtTo" }
+        ],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      },
+      "post": {
+        "tags": ["Cotizaciones"],
+        "operationId": "crear_cotizacion",
+        "summary": "Crear cotización. cliente_id|buscar_cliente_* y tarifa_id|buscar_tarifa",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CotizacionAlta" } } }
+        },
+        "responses": {
+          "201": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/Ambiguous" }
+        }
+      },
+      "put": {
+        "tags": ["Cotizaciones"],
+        "operationId": "actualizar_cotizacion_por_busqueda",
+        "summary": "Actualizar cabecera sin id. Requiere id|buscar_numero_servicio|cliente_id único",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CotizacionEdicionPorBusqueda" } } }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/Ambiguous" }
+        }
+      }
+    },
+    "/api/quotes/{id}": {
+      "get": {
+        "tags": ["Cotizaciones"],
+        "operationId": "obtener_cotizacion",
+        "summary": "Detalle cotización",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      },
+      "put": {
+        "tags": ["Cotizaciones"],
+        "operationId": "actualizar_cotizacion",
+        "summary": "Actualizar cabecera por id (solo campos a cambiar)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CotizacionEdicion" } } }
+        },
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      }
+    },
+    "/api/quotes/{id}/panel": {
+      "post": {
+        "tags": ["Cotizaciones"],
+        "operationId": "registrar_panel_cotizacion",
+        "summary": "Registrar panel (producto_id tipo 1 o buscar_producto)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductoCotizacion" } } }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/Ambiguous" }
+        }
+      }
+    },
+    "/api/quotes/{id}/inverter": {
+      "post": {
+        "tags": ["Cotizaciones"],
+        "operationId": "registrar_inversor_cotizacion",
+        "summary": "Registrar inversor y recalcular (producto_id tipo 2 o buscar_producto)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductoCotizacion" } } }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/Ok" },
+          "400": { "$ref": "#/components/responses/Ambiguous" }
+        }
+      }
+    },
+    "/api/quotes/{id}/finalize": {
+      "post": {
+        "tags": ["Cotizaciones"],
+        "operationId": "finalizar_cotizacion",
+        "summary": "Finalizar cotización (status_id=2)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      }
+    },
+    "/api/quotes/{id}/pdf": {
+      "post": {
+        "tags": ["Cotizaciones"],
+        "operationId": "generar_pdf_cotizacion",
+        "summary": "Generar PDF (data.url_pdf)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      }
+    },
+    "/api/quotes/{id}/email": {
+      "post": {
+        "tags": ["Cotizaciones"],
+        "operationId": "enviar_correo_cotizacion",
+        "summary": "Enviar cotización por correo (genera PDF si falta)",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "integer", "minimum": 1 }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "description": "Máximo de registros. Default 100, máximo 100.",
+        "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 100 }
+      },
+      "SortDir": {
+        "name": "sort_dir",
+        "in": "query",
+        "schema": { "type": "string", "enum": ["asc", "desc"], "default": "desc" }
+      },
+      "CreatedAtFrom": {
+        "name": "created_at_from",
+        "in": "query",
+        "schema": { "type": "string", "format": "date" }
+      },
+      "CreatedAtTo": {
+        "name": "created_at_to",
+        "in": "query",
+        "schema": { "type": "string", "format": "date" }
+      },
+      "UpdatedAtFrom": {
+        "name": "updated_at_from",
+        "in": "query",
+        "schema": { "type": "string", "format": "date" }
+      },
+      "UpdatedAtTo": {
+        "name": "updated_at_to",
+        "in": "query",
+        "schema": { "type": "string", "format": "date" }
+      }
+    },
+    "responses": {
+      "Ok": {
+        "description": "success, message, data",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ApiEnvelope" }
+          }
+        }
+      },
+      "Ambiguous": {
+        "description": "Varias coincidencias. errors.matches, errors.ids, errors.hint",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ApiEnvelope" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "ApiEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "message": { "type": "string" },
+          "data": {},
+          "errors": {}
+        }
+      },
+      "ClienteAlta": {
+        "type": "object",
+        "required": ["nombre", "telefono", "descuento", "fecha_expiracion"],
+        "properties": {
+          "nombre": { "type": "string" },
+          "telefono": { "type": "string" },
+          "correo": { "type": "string", "nullable": true },
+          "servicio_cfe": { "type": "string", "nullable": true },
+          "descuento": { "type": "integer", "enum": [0, 1] },
+          "fecha_expiracion": { "type": "string", "format": "date" }
+        }
+      },
+      "ClienteEdicion": {
+        "type": "object",
+        "properties": {
+          "nombre": { "type": "string" },
+          "telefono": { "type": "string" },
+          "correo": { "type": "string", "nullable": true },
+          "servicio_cfe": { "type": "string", "nullable": true },
+          "descuento": { "type": "integer", "enum": [0, 1] },
+          "fecha_expiracion": { "type": "string", "format": "date" }
+        }
+      },
+      "ClienteBusqueda": {
+        "type": "object",
+        "description": "Al menos un criterio. Debe resolver exactamente 1 cliente.",
+        "properties": {
+          "id": { "type": "integer" },
+          "buscar_nombre": { "type": "string" },
+          "buscar_correo": { "type": "string" },
+          "buscar_telefono": { "type": "string" },
+          "buscar_servicio_cfe": { "type": "string" }
+        }
+      },
+      "ClienteEdicionPorBusqueda": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ClienteBusqueda" },
+          { "$ref": "#/components/schemas/ClienteEdicion" }
+        ]
+      },
+      "ProductoAlta": {
+        "type": "object",
+        "required": ["producto", "caracteristicas", "precio_mxn", "precio_usd", "descuento", "marca", "capacidad", "consumo_bimestral", "orden"],
+        "properties": {
+          "producto": { "type": "string" },
+          "caracteristicas": { "type": "string" },
+          "precio_mxn": { "type": "number" },
+          "precio_usd": { "type": "number" },
+          "moneda_id": { "type": "integer", "description": "Obligatorio si no envías buscar_moneda" },
+          "buscar_moneda": { "type": "string", "description": "Nombre de moneda si no conoces moneda_id" },
+          "descuento": { "type": "integer" },
+          "marca": { "type": "string" },
+          "capacidad": { "type": "number" },
+          "categoria_id": { "type": "integer", "description": "Obligatorio si no envías buscar_categoria" },
+          "buscar_categoria": { "type": "string", "description": "Nombre de categoría si no conoces categoria_id" },
+          "consumo_bimestral": { "type": "number" },
+          "orden": { "type": "number" }
+        }
+      },
+      "ProductoEdicion": {
+        "type": "object",
+        "properties": {
+          "producto": { "type": "string" },
+          "caracteristicas": { "type": "string" },
+          "precio_mxn": { "type": "number" },
+          "precio_usd": { "type": "number" },
+          "moneda_id": { "type": "integer" },
+          "buscar_moneda": { "type": "string" },
+          "descuento": { "type": "integer" },
+          "marca": { "type": "string" },
+          "capacidad": { "type": "number" },
+          "categoria_id": { "type": "integer" },
+          "buscar_categoria": { "type": "string" },
+          "consumo_bimestral": { "type": "number" },
+          "orden": { "type": "number" }
+        }
+      },
+      "ProductoBusqueda": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "buscar_producto": { "type": "string" },
+          "buscar_marca": { "type": "string" }
+        }
+      },
+      "ProductoEdicionPorBusqueda": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ProductoBusqueda" },
+          { "$ref": "#/components/schemas/ProductoEdicion" }
+        ]
+      },
+      "TarifaEdicion": {
+        "type": "object",
+        "properties": {
+          "tarifa": { "type": "string" },
+          "costo": { "type": "number" },
+          "pago_anual": { "type": "number" },
+          "pago_bimestral": { "type": "number" }
+        }
+      },
+      "TarifaEdicionPorBusqueda": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "buscar_tarifa": { "type": "string" },
+          "tarifa": { "type": "string" },
+          "costo": { "type": "number" },
+          "pago_anual": { "type": "number" },
+          "pago_bimestral": { "type": "number" }
+        }
+      },
+      "CotizacionAlta": {
+        "type": "object",
+        "required": ["telefono", "direccion", "numero_servicio", "recibo_id", "consumo"],
+        "properties": {
+          "cliente_id": { "type": "integer", "description": "Obligatorio si no usas buscar_cliente_*" },
+          "buscar_cliente_nombre": { "type": "string" },
+          "buscar_cliente_correo": { "type": "string" },
+          "buscar_cliente_telefono": { "type": "string" },
+          "telefono": { "type": "string" },
+          "correo": { "type": "string", "format": "email", "nullable": true },
+          "direccion": { "type": "string" },
+          "numero_servicio": { "type": "string" },
+          "tarifa_id": { "type": "integer", "description": "Obligatorio si no usas buscar_tarifa" },
+          "buscar_tarifa": { "type": "string" },
+          "recibo_id": { "type": "integer", "enum": [1, 2] },
+          "consumo": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "number", "minimum": 0 }
+          }
+        }
+      },
+      "CotizacionEdicion": {
+        "type": "object",
+        "properties": {
+          "cliente_id": { "type": "integer" },
+          "telefono": { "type": "string" },
+          "correo": { "type": "string", "format": "email", "nullable": true },
+          "direccion": { "type": "string" },
+          "numero_servicio": { "type": "string" },
+          "tarifa_id": { "type": "integer" },
+          "recibo_id": { "type": "integer", "enum": [1, 2] },
+          "consumo": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "number", "minimum": 0 }
+          }
+        }
+      },
+      "CotizacionEdicionPorBusqueda": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "integer" },
+              "buscar_numero_servicio": { "type": "string" },
+              "cliente_id": { "type": "integer" }
+            }
+          },
+          { "$ref": "#/components/schemas/CotizacionEdicion" }
+        ]
+      },
+      "ProductoCotizacion": {
+        "type": "object",
+        "properties": {
+          "producto_id": { "type": "integer", "description": "Obligatorio si no usas buscar_producto" },
+          "buscar_producto": { "type": "string" },
+          "buscar_marca": { "type": "string", "description": "Opcional para desambiguar" }
+        }
+      }
+    }
+  }
+}
