@@ -1,0 +1,9 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AzureWebJobsStorage": "",
+    "SISTEMA_API_URL": "http://web:8080",
+    "SISTEMA_API_TOKEN": "REEMPLAZAR_CON_TOKEN_SANCTUM"
+  }
+}

@@ -1,0 +1,8 @@
+node_modules
+npm-debug.log
+local.settings.json
+.git
+.gitignore
+*.md
+.vscode
+.idea
