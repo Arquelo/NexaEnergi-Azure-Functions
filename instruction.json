@@ -2,8 +2,8 @@
   "openapi": "3.0.1",
   "info": {
     "title": "NexaEnergi Tools",
-    "description": "Proxy al API de Sistema. Respuesta: success, message, data|errors. No inventes ids. Reúne campos antes de crear/actualizar. success=false: explica message y corrige errors. 404: no reintentes el mismo id. 400 con errors.matches>1: sé más específico o usa id (no reintentes el mismo filtro amplio). 500/502: avisa y no reintentes. data=[] es válido. CONSULTAS: NUNCA listes todo el catálogo para filtrar tú; usa filtros, sort_by, sort_dir y limit en el servidor. limit default/máx=100. Default sort_by=id sort_dir=desc (últimos N). Fechas: created_at_from/to, updated_at_from/to (YYYY-MM-DD). UPDATE/DELETE: preferir id en path; si no lo tienes, usa body sin id con buscar_* (debe resolver 1 registro). CREATE: puedes usar id de FK o buscar_* del relacionado.",
-    "version": "1.1.0"
+    "description": "Proxy al API de Sistema. Respuesta: success, message, data|errors. No inventes ids. Reúne campos antes de crear/actualizar. success=false: explica message y corrige errors. 404: no reintentes el mismo id. 400 con errors.matches>1: sé más específico o usa id (no reintentes el mismo filtro amplio). 500/502: avisa y no reintentes. data=[] es válido. CONSULTAS: NUNCA listes todo el catálogo para filtrar tú; usa filtros, sort_by, sort_dir y limit en el servidor. limit default/máx=100. Default sort_by=id sort_dir=desc (últimos N). Fechas: created_at_from/to, updated_at_from/to (YYYY-MM-DD). UPDATE/DELETE: preferir id en path; si no lo tienes, usa body sin id con buscar_* (debe resolver 1 registro). CREATE: puedes usar id de FK o buscar_* del relacionado. CIERRE DE COTIZACIÓN: si el usuario pide finalizar y enviar (PDF/correo), PREFIERE iniciar_cierre_cotizacion (workflow Durable: finalizar→PDF→correo). No encadenes a mano finalizar_cotizacion + generar_pdf_cotizacion + enviar_correo_cotizacion salvo recuperación. Si la respuesta es 202, usa obtener_estado_workflow con data.instanceId.",
+    "version": "1.2.0"
   },
   "servers": [
     { "url": "https://func-nexaenergi-tools-gxaub2f8bqhpbved.westus3-01.azurewebsites.net" }
@@ -14,7 +14,8 @@
     { "name": "Productos" },
     { "name": "Servicios" },
     { "name": "Tarifas" },
-    { "name": "Cotizaciones" }
+    { "name": "Cotizaciones" },
+    { "name": "Workflows" }
   ],
   "paths": {
     "/api/HttpExample": {
@@ -423,7 +424,7 @@
       "post": {
         "tags": ["Cotizaciones"],
         "operationId": "finalizar_cotizacion",
-        "summary": "Finalizar cotización (status_id=2)",
+        "summary": "Finalizar cotización (status_id=2). Para cerrar+PDF+correo preferir iniciar_cierre_cotizacion.",
         "parameters": [{ "$ref": "#/components/parameters/Id" }],
         "responses": { "200": { "$ref": "#/components/responses/Ok" } }
       }
@@ -441,9 +442,44 @@
       "post": {
         "tags": ["Cotizaciones"],
         "operationId": "enviar_correo_cotizacion",
-        "summary": "Enviar cotización por correo (genera PDF si falta)",
+        "summary": "Enviar cotización por correo (genera PDF si falta). Preferir iniciar_cierre_cotizacion para cierre completo.",
         "parameters": [{ "$ref": "#/components/parameters/Id" }],
         "responses": { "200": { "$ref": "#/components/responses/Ok" } }
+      }
+    },
+    "/api/workflows/quotes/{id}/close": {
+      "post": {
+        "tags": ["Workflows"],
+        "operationId": "iniciar_cierre_cotizacion",
+        "summary": "Workflow Durable: finalizar cotización → generar PDF → enviar correo. Preferido para cerrar y enviar.",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/WorkflowOk" },
+          "202": { "$ref": "#/components/responses/WorkflowAccepted" },
+          "400": { "$ref": "#/components/responses/Ok" },
+          "500": { "$ref": "#/components/responses/Ok" }
+        }
+      }
+    },
+    "/api/workflows/instances/{instanceId}": {
+      "get": {
+        "tags": ["Workflows"],
+        "operationId": "obtener_estado_workflow",
+        "summary": "Consulta estado de una instancia Durable (Running/Completed/Failed)",
+        "parameters": [
+          {
+            "name": "instanceId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1 }
+          }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/WorkflowOk" },
+          "202": { "$ref": "#/components/responses/WorkflowAccepted" },
+          "404": { "$ref": "#/components/responses/Ok" },
+          "500": { "$ref": "#/components/responses/Ok" }
+        }
       }
     }
   },
@@ -503,6 +539,22 @@
             "schema": { "$ref": "#/components/schemas/ApiEnvelope" }
           }
         }
+      },
+      "WorkflowOk": {
+        "description": "Workflow terminado (Completed) o consulta exitosa",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/WorkflowEnvelope" }
+          }
+        }
+      },
+      "WorkflowAccepted": {
+        "description": "Workflow aún en progreso (Running). Usar obtener_estado_workflow con data.instanceId",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/WorkflowEnvelope" }
+          }
+        }
       }
     },
     "schemas": {
@@ -513,6 +565,28 @@
           "message": { "type": "string" },
           "data": {},
           "errors": {}
+        }
+      },
+      "WorkflowEnvelope": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "message": { "type": "string" },
+          "data": {
+            "type": "object",
+            "properties": {
+              "instanceId": { "type": "string", "nullable": true },
+              "runtimeStatus": {
+                "type": "string",
+                "nullable": true,
+                "enum": ["Running", "Completed", "Failed", "Terminated", "Canceled", "Pending", "ContinuedAsNew"]
+              },
+              "output": {},
+              "error": {},
+              "createdTime": { "type": "string", "nullable": true },
+              "lastUpdatedTime": { "type": "string", "nullable": true }
+            }
+          }
         }
       },
       "ClienteAlta": {

@@ -26,7 +26,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --chown=node:node package.json host.json ./
 COPY --chown=node:node src ./src
 
-# Plantilla sin secretos; SISTEMA_API_* se inyectan por env en Compose
+# Plantilla sin secretos; SISTEMA_API_* y AzureWebJobsStorage se inyectan por env
 RUN printf '%s\n' \
   '{' \
   '  "IsEncrypted": false,' \
@@ -41,6 +41,7 @@ USER node
 
 ENV FUNCTIONS_WORKER_RUNTIME=node \
     AzureFunctionsJobHost__Logging__Console__IsEnabled=true
+# AzureWebJobsStorage debe venir del host (Compose/App Settings). Durable no arranca sin él.
 
 EXPOSE 7071
 
