@@ -2,8 +2,8 @@
   "openapi": "3.0.1",
   "info": {
     "title": "NexaEnergi Tools",
-    "description": "Proxy al API de Sistema. Respuesta: success, message, data|errors. No inventes ids. Reúne campos antes de crear/actualizar. success=false: explica message y corrige errors. 404: no reintentes el mismo id. 400 con errors.matches>1: sé más específico o usa id (no reintentes el mismo filtro amplio). 500/502: avisa y no reintentes. data=[] es válido. CONSULTAS: NUNCA listes todo el catálogo para filtrar tú; usa filtros, sort_by, sort_dir y limit en el servidor. limit default/máx=100. Default sort_by=id sort_dir=desc (últimos N). Fechas: created_at_from/to, updated_at_from/to (YYYY-MM-DD). UPDATE/DELETE: preferir id en path; si no lo tienes, usa body sin id con buscar_* (debe resolver 1 registro). CREATE: puedes usar id de FK o buscar_* del relacionado. CIERRE DE COTIZACIÓN: si el usuario pide finalizar y enviar (PDF/correo), PREFIERE iniciar_cierre_cotizacion (workflow Durable: finalizar→PDF→correo). No encadenes a mano finalizar_cotizacion + generar_pdf_cotizacion + enviar_correo_cotizacion salvo recuperación. Si la respuesta es 202, usa obtener_estado_workflow con data.instanceId.",
-    "version": "1.2.0"
+    "description": "Proxy al API de Sistema. Cada tool responde HTTP 200 con success, message, data|errors y, si falló, http_status. No inventes ids. Reúne campos antes de crear/actualizar. success=false: explica message al usuario en lenguaje natural, con el detalle de errors; no digas solo que ocurrió un fallo. http_status 404: no reintentes el mismo id. http_status 400 con errors.matches>1: sé más específico o usa id (no reintentes el mismo filtro amplio). http_status 500/502: avisa y no reintentes. data=[] es válido. CONSULTAS: NUNCA listes todo el catálogo para filtrar tú; usa filtros, sort_by, sort_dir y limit en el servidor. limit default/máx=100. Default sort_by=id sort_dir=desc (últimos N). Fechas: created_at_from/to, updated_at_from/to (YYYY-MM-DD). UPDATE/DELETE: preferir id en path; si no lo tienes, usa body sin id con buscar_* (debe resolver 1 registro). CREATE: puedes usar id de FK o buscar_* del relacionado. CIERRE DE COTIZACIÓN: si el usuario pide finalizar y enviar (PDF/correo), PREFIERE iniciar_cierre_cotizacion (workflow Durable: finalizar→PDF→correo). No encadenes a mano finalizar_cotizacion + generar_pdf_cotizacion + enviar_correo_cotizacion salvo recuperación. Si la respuesta es 202, usa obtener_estado_workflow con data.instanceId.",
+    "version": "1.2.1"
   },
   "servers": [
     { "url": "https://func-nexaenergi-tools-gxaub2f8bqhpbved.westus3-01.azurewebsites.net" }
@@ -525,7 +525,7 @@
     },
     "responses": {
       "Ok": {
-        "description": "success, message, data",
+        "description": "success, message, data|errors. Si success=false, explica message al usuario; http_status 404 no se reintenta.",
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/ApiEnvelope" }
@@ -564,7 +564,8 @@
           "success": { "type": "boolean" },
           "message": { "type": "string" },
           "data": {},
-          "errors": {}
+          "errors": {},
+          "http_status": { "type": "integer", "description": "Status real del sistema cuando success=false" }
         }
       },
       "WorkflowEnvelope": {

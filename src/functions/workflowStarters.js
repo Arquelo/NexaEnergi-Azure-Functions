@@ -3,6 +3,7 @@
  * Si no termina, responde 202 con instanceId para consultar status.
  */
 const df = require('durable-functions');
+const { observableResult } = require('../sistemaClient');
 
 const WAIT_MS = 45000;
 const POLL_MS = 2000;
@@ -13,9 +14,9 @@ function sleep(ms) {
 }
 
 function workflowEnvelope({ success, message, statusCode, instanceId, runtimeStatus, output, error }) {
-    return {
+    return observableResult({
         status: statusCode,
-        jsonBody: {
+        body: {
             success,
             message,
             data: {
@@ -25,7 +26,7 @@ function workflowEnvelope({ success, message, statusCode, instanceId, runtimeSta
                 error: error ?? null,
             },
         },
-    };
+    });
 }
 
 df.app.client.http('startCloseQuoteWorkflow', {
@@ -73,7 +74,7 @@ df.app.client.http('startCloseQuoteWorkflow', {
         if (runtimeStatus === 'Failed' || runtimeStatus === 'Terminated' || runtimeStatus === 'Canceled') {
             return workflowEnvelope({
                 success: false,
-                message: `Workflow ${runtimeStatus}`,
+                message: `No se pudo completar el workflow (${runtimeStatus}).`,
                 statusCode: 500,
                 instanceId,
                 runtimeStatus,

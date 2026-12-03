@@ -115,16 +115,100 @@ async function callSistema({ method, path, query, body }) {
     }
 }
 
-function httpResult(result) {
+const MODEL_LABELS = {
+    Cliente: 'cliente',
+    Producto: 'producto',
+    Tarifa: 'tarifa',
+    Servicio: 'servicio',
+    Cotizacion: 'cotización',
+};
+
+/**
+ * Traduce mensajes de framework a una frase que el modelo puede decirle al usuario.
+ * @param {unknown} message
+ * @param {number} status
+ */
+function humanizeMessage(message, status) {
+    const text = typeof message === 'string' ? message.trim() : '';
+    const modelMatch = text.match(/No query results for model \[([^\]]+)\]\s*(.*)$/);
+    if (modelMatch) {
+        const base = modelMatch[1].split('\\').pop();
+        const label = MODEL_LABELS[base] || 'registro';
+        const id = (modelMatch[2] || '').trim();
+        return id
+            ? `No se encontró un ${label} con esas características (id ${id}).`
+            : `No se encontró un ${label} con esas características.`;
+    }
+
+    if (
+        !text ||
+        text.startsWith('The route ') ||
+        text.includes('could not be found') ||
+        text.includes('SQLSTATE') ||
+        text.includes('SQL:')
+    ) {
+        return defaultMessage(status);
+    }
+
+    return text;
+}
+
+function defaultMessage(status) {
+    if (status === 404) {
+        return 'No se encontró un registro con esas características.';
+    }
+    if (status === 401 || status === 403) {
+        return 'No se pudo autorizar la operación.';
+    }
+    if (status === 422) {
+        return 'Error de validación.';
+    }
+    if (status === 409) {
+        return 'La operación entra en conflicto con el estado actual.';
+    }
+    if (status >= 500) {
+        return 'No se pudo completar la operación en el sistema.';
+    }
+    return 'No se pudo completar la operación.';
+}
+
+/**
+ * Foundry trata un HTTP 4xx/5xx como tool fallida y el modelo no lee el JSON.
+ * Los errores de negocio salen en HTTP 200 con success=false para que los explique.
+ * El 202 de un workflow en progreso se conserva.
+ * @param {{ status?: number, body?: unknown, jsonBody?: unknown }} result
+ */
+function observableResult(result) {
+    const status = Number(result.status) || 500;
+    const body = result.body !== undefined ? result.body : result.jsonBody;
+
+    if (status === 202 || (status >= 200 && status < 300)) {
+        return { status, jsonBody: body };
+    }
+
+    const source = body && typeof body === 'object' ? body : {};
+    const rawMessage = typeof source.message === 'string' ? source.message : typeof body === 'string' ? body : '';
+
     return {
-        status: result.status,
-        jsonBody: result.body,
+        status: 200,
+        jsonBody: {
+            success: false,
+            message: humanizeMessage(rawMessage, status),
+            ...(source.data !== undefined ? { data: source.data } : {}),
+            errors: source.errors !== undefined ? source.errors : null,
+            http_status: status,
+        },
     };
+}
+
+function httpResult(result) {
+    return observableResult(result);
 }
 
 module.exports = {
     callSistema,
     httpResult,
+    observableResult,
     pickQuery,
     readJson,
     AGENT_QUERY_COMMON,
